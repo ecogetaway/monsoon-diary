@@ -4,64 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>हाथ नहीं, आवाज़ · Voice, not hands</title>
-  <style>
-    :root { --bg:#fffdf6; --ink:#1a1a1a; --accent:#0b5d3b; --muted:#555; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui, "Noto Sans Devanagari", sans-serif; background:var(--bg); color:var(--ink);
-           font-size:22px; line-height:1.5; min-height:100vh; display:flex; flex-direction:column; }
-    header { padding:24px; }
-    h1 { font-size:28px; margin:0; }
-    #heard { margin:0 24px; min-height:3em; padding:16px; border:3px solid var(--ink); border-radius:12px; background:#fff; }
-    #status { margin:12px 24px 0; color:var(--muted); }
-    main { flex:1; display:flex; align-items:flex-end; padding:24px; }
-    #bolo { width:100%; min-height:45vh; font-size:40px; font-weight:700; border:0; border-radius:24px;
-            background:var(--accent); color:#fff; cursor:pointer; }
-    #bolo:focus-visible { outline:6px solid #f2b705; outline-offset:4px; }
-    #bolo[aria-pressed="true"] { background:#7a1f1f; }
-    @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header>
-    <h1>हाथ नहीं, आवाज़ <span lang="en">· Voice, not hands</span></h1>
+  <header class="top">
+    <h1>हाथ नहीं, आवाज़ <span lang="en" class="en">· Voice, not hands</span></h1>
+    <button id="again" class="btn btn-quiet" type="button">फिर से सुनें <span lang="en" class="en">· Say again</span></button>
   </header>
-  <p id="status" role="status" aria-live="polite">बोलो बटन दबाइए और बोलिए। <span lang="en">Press Bolo and speak.</span></p>
-  <p id="heard" aria-live="polite" aria-label="जो सुना गया / What the app heard">—</p>
-  <main>
-    <button id="bolo" type="button" aria-pressed="false">बोलो <span lang="en">· Speak</span></button>
-  </main>
-  <script>
-    // Starting point: one press listens in Hindi and shows what was heard.
-    // The full voice flow (call, confirm, undo, error handling) is built on top of this.
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const statusEl = document.getElementById('status');
-    const heardEl = document.getElementById('heard');
-    const bolo = document.getElementById('bolo');
-    if (!SR) {
-      statusEl.textContent = 'इस ब्राउज़र में आवाज़ पहचान उपलब्ध नहीं है। Chrome में खोलिए। (Speech recognition is not available in this browser. Please use Chrome.)';
-      bolo.disabled = true;
-    } else {
-      const rec = new SR();
-      rec.lang = 'hi-IN';
-      rec.interimResults = false;
-      rec.maxAlternatives = 3;
-      bolo.addEventListener('click', () => {
-        bolo.setAttribute('aria-pressed', 'true');
-        statusEl.textContent = 'सुन रहा हूँ… (Listening…)';
-        rec.start();
-      });
-      rec.onresult = (e) => {
-        const r = e.results[0][0];
-        heardEl.textContent = r.transcript;
-        statusEl.textContent = 'सुना गया (Heard). Confidence: ' + Math.round((r.confidence || 0) * 100) + '%';
-      };
-      rec.onerror = (e) => {
-        statusEl.textContent = e.error === 'no-speech'
-          ? 'मुझे सुनाई नहीं दिया, फिर से बोलिए। (I didn\'t hear anything, please try again.)'
-          : 'गड़बड़ हुई (Something went wrong): ' + e.error;
-      };
-      rec.onend = () => bolo.setAttribute('aria-pressed', 'false');
-    }
-  </script>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <p class="heard-label">सुना गया <span lang="en" class="en">· What I heard</span></p>
+  <p id="heard" class="heard" aria-live="polite">—</p>
+  <p id="hint" class="hint" hidden>आप बटन भी दबा सकते हैं। बटन पर उँगली थोड़ी देर रखिए। <span lang="en" class="en">You can also use the buttons: keep your finger on a button for a moment.</span></p>
+
+  <!-- Home: contacts + the big Speak button -->
+  <section id="screen-home" class="screen" aria-labelledby="home-h">
+    <h2 id="home-h" tabindex="-1" class="sr-only">मुख्य स्क्रीन · Main screen</h2>
+    <p class="example">ऐसे बोलिए: “बेटी को फ़ोन लगाओ” · “मदद चाहिए” <span lang="en" class="en">Say: “Call my daughter” · “I need help”</span></p>
+    <button id="bolo" class="btn bolo" type="button" aria-pressed="false">बोलो <span lang="en">· Speak</span></button>
+    <p class="or">या नाम चुनिए (उँगली थोड़ी देर रखिए) <span lang="en" class="en">· or pick a name (hold your finger for a moment)</span></p>
+    <ul id="contacts" class="contacts" aria-label="परिवार और संपर्क · Contacts"></ul>
+  </section>
+
+  <!-- Confirm: never act without a "haan" -->
+  <section id="screen-confirm" class="screen" aria-labelledby="confirm-h" hidden>
+    <h2 id="confirm-h" tabindex="-1">फ़ोन करूँ? <span lang="en" class="en">· Call?</span></h2>
+    <div id="confirm-card" class="person big"></div>
+    <div class="row">
+      <button id="yes" class="btn yes" type="button">हाँ <span lang="en">· Yes</span></button>
+      <button id="no" class="btn no" type="button">नहीं <span lang="en">· No</span></button>
+    </div>
+  </section>
+
+  <!-- Choose: two people match -->
+  <section id="screen-choose" class="screen" aria-labelledby="choose-h" hidden>
+    <h2 id="choose-h" tabindex="-1">किसे? <span lang="en" class="en">· Who?</span></h2>
+    <div id="choices" class="choices"></div>
+    <button id="choose-cancel" class="btn no" type="button">रहने दो <span lang="en">· Cancel</span></button>
+  </section>
+
+  <!-- Calling: 5 seconds to undo -->
+  <section id="screen-calling" class="screen" aria-labelledby="calling-h" hidden>
+    <h2 id="calling-h" tabindex="-1"></h2>
+    <p class="countdown"><span id="count" aria-hidden="true">5</span></p>
+    <p id="count-text" class="sr-only" aria-live="polite"></p>
+    <button id="undo" class="btn no huge" type="button">रोको <span lang="en">· Undo</span></button>
+    <p class="note">यह डेमो है, असली फ़ोन नहीं लगता। <span lang="en" class="en">Demo only: no real call is made.</span></p>
+  </section>
+
+  <!-- In call (simulated) -->
+  <section id="screen-incall" class="screen" aria-labelledby="incall-h" hidden>
+    <h2 id="incall-h" tabindex="-1"></h2>
+    <div id="incall-card" class="person big"></div>
+    <button id="hangup" class="btn no huge" type="button">फ़ोन रखें <span lang="en">· End call</span></button>
+    <p class="note">यह डेमो है, असली फ़ोन नहीं लगता। <span lang="en" class="en">Demo only: no real call is made.</span></p>
+  </section>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
