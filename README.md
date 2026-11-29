@@ -14,7 +14,7 @@ docker compose up --build
 
 Then open http://localhost:8080 in **Google Chrome** and allow the microphone.
 
-No API keys or `.env` file are needed. `.env.example` lists the one optional setting (the port).
+No API keys, environment variables or `.env` file are needed. `.env.example` is there only to say so. The app opens on port 8080, set in `docker-compose.yml`.
 
 ## What works now
 
