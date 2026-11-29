@@ -1,0 +1,11 @@
+# Netlify settings for the live demo (https://voice-not-hands.netlify.app).
+# The app is plain HTML, CSS and JavaScript in public/, so there is no build step.
+[build]
+  publish = "public"
+  command = ""
+
+# Same header nginx sends in Docker: only this site may ask for the microphone.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Permissions-Policy = "microphone=(self)"
