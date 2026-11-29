@@ -60,6 +60,17 @@
     <p class="note">यह डेमो है, असली फ़ोन नहीं लगता। <span lang="en" class="en">Demo only: no real call is made.</span></p>
   </section>
 
+  <!-- Session log: kept only on this device (localStorage), never sent anywhere -->
+  <footer class="log-area">
+    <button id="log-toggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="log-panel">सत्र लॉग देखें <span lang="en" class="en">· View session log</span></button>
+    <section id="log-panel" class="log-panel" aria-labelledby="log-h" hidden>
+      <h2 id="log-h" tabindex="-1">सत्र लॉग <span lang="en" class="en">· Session log</span></h2>
+      <p class="note">सिर्फ़ इसी फ़ोन पर रखा जाता है, कहीं भेजा नहीं जाता। <span lang="en" class="en">Kept only on this device. Never sent anywhere.</span></p>
+      <ol id="log-list" class="log-list"></ol>
+      <button id="log-clear" class="btn btn-quiet" type="button">लॉग मिटाएँ <span lang="en" class="en">· Clear log</span></button>
+    </section>
+  </footer>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

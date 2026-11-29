@@ -30,10 +30,31 @@ export const HELP_CONTACT_ID = 'priya';
 const CALL_WORDS = ['फोन', 'कॉल', 'काल', 'call', 'phone', 'fon', 'लगाओ', 'लगा', 'मिलाओ', 'मिला', 'lagao', 'laga', 'milao', 'बात', 'baat', 'ring'];
 const HELP_WORDS = ['मदद', 'madad', 'help', 'बचाओ', 'bachao', 'emergency', 'इमरजेंसी'];
 const REPEAT_PHRASES = ['फिर से', 'phir se', 'fir se', 'दोबारा', 'dobara', 'repeat', 'again', 'say again'];
-const YES_WORDS = ['हां', 'हा', 'हान', 'जी', 'haan', 'han', 'ha', 'haa', 'ji', 'yes', 'yeah', 'yep', 'ok', 'okay', 'ओके', 'ठीक', 'theek', 'thik', 'करो', 'कर', 'लगाओ', 'हम्म'];
+// "हम्म" (hmm) is deliberately not here: it is a thinking sound, not a yes.
+const YES_WORDS = ['हां', 'हा', 'हान', 'जी', 'haan', 'han', 'ha', 'haa', 'ji', 'yes', 'yeah', 'yep', 'ok', 'okay', 'ओके', 'ठीक', 'theek', 'thik', 'करो', 'कर', 'लगाओ'];
 const NO_WORDS = ['नहीं', 'नही', 'ना', 'मत', 'nahi', 'nahin', 'nai', 'na', 'no', 'nope', 'mat', 'रुको', 'रुकिए', 'ruko', 'stop', 'cancel', 'रहने'];
 const FIRST_WORDS = ['पहला', 'पहले', 'पहली', 'pehla', 'pahla', 'pehle', 'first', 'एक', 'ek', 'one', '1'];
 const SECOND_WORDS = ['दूसरा', 'दूसरे', 'दूसरी', 'doosra', 'dusra', 'doosre', 'second', 'दो', 'do', 'two', '2'];
+
+// Why the app could not act. The app maps each code to a short, specific prompt.
+export const REASONS = Object.freeze({
+  NO_CONTACT_MATCH: 'NO_CONTACT_MATCH',         // wants to call, but no name or relation recognised
+  MULTIPLE_CONTACTS: 'MULTIPLE_CONTACTS',       // two people match ("beta": two sons)
+  UNCLEAR_CONFIRMATION: 'UNCLEAR_CONFIRMATION', // neither yes nor no
+  UNCLEAR_CHOICE: 'UNCLEAR_CHOICE',             // neither first nor second nor a name
+  NO_SPEECH: 'NO_SPEECH',                       // silence, or nothing usable was heard
+  NOISE_OR_OFFTOPIC: 'NOISE_OR_OFFTOPIC',       // TV, other talk, another request
+  LOW_CONFIDENCE: 'LOW_CONFIDENCE',             // understood, but the recogniser was unsure
+});
+
+// Asking the app to reply in another language: "Hindi mein bolo", "अंग्रेज़ी में बोलो", "दोनों में बोलो".
+const LANG_WORDS = {
+  hi: ['हिंदी', 'हिन्दी', 'hindi'],
+  en: ['अंग्रेजी', 'अंगरेजी', 'इंग्लिश', 'english', 'angrezi', 'angreji', 'inglish'],
+  both: ['दोनों', 'दोनो', 'dono', 'donon', 'both'],
+};
+const IN_WORDS = ['में', 'मे', 'mein', 'me', 'main', 'men', 'in'];
+const SPEAK_WORDS = ['बोलो', 'बोलिए', 'बोलिये', 'बोलना', 'bolo', 'boliye', 'speak', 'talk', 'reply', 'बात', 'baat', 'भाषा', 'भाषाओं', 'bhasha', 'language', 'languages'];
 
 // Lower-case, drop punctuation, and smooth over spelling differences that
 // speech recognisers produce for the same Hindi word.
@@ -105,14 +126,45 @@ export function matchContacts(text, contacts = CONTACTS) {
 // What does the user want, when nothing is waiting for an answer?
 export function detectIntent(text, contacts = CONTACTS) {
   const tokens = tokenize(text);
-  if (!tokens.length) return { type: 'empty' };
+  if (!tokens.length) return { type: 'empty', reason: REASONS.NO_SPEECH };
   if (hasPhrase(text, REPEAT_PHRASES)) return { type: 'repeat' };
   if (hasAny(tokens, HELP_WORDS)) return { type: 'help' };
   const candidates = matchContacts(text, contacts);
+  if (candidates.length > 1) return { type: 'call', candidates, reason: REASONS.MULTIPLE_CONTACTS };
   if (candidates.length) return { type: 'call', candidates };
   if (hasAny(tokens, NO_WORDS)) return { type: 'cancel' };
-  if (hasAny(tokens, CALL_WORDS)) return { type: 'call', candidates: [] }; // wants to call, name not understood
-  return { type: 'unknown' };
+  // Wants to call, but the name was not understood.
+  if (hasAny(tokens, CALL_WORDS)) return { type: 'call', candidates: [], reason: REASONS.NO_CONTACT_MATCH };
+  return { type: 'unknown', reason: REASONS.NOISE_OR_OFFTOPIC };
+}
+
+// 'hi', 'en', 'both', or null when the sentence is not a language request.
+// A language word alone is not enough: it must come with "में / mein / in" or a
+// word like "बोलो / speak". For "both", only a speaking word counts, so that
+// "दोनों में से पहला" (the first of the two) is not taken as a language switch.
+export function parseLanguageSwitch(text) {
+  const tokens = tokenize(text);
+  if (!tokens.length) return null;
+  const speak = hasAny(tokens, SPEAK_WORDS);
+  const inWord = hasAny(tokens, IN_WORDS);
+  if (hasAny(tokens, LANG_WORDS.both) && speak) return 'both';
+  if (!speak && !inWord) return null;
+  const hi = hasAny(tokens, LANG_WORDS.hi);
+  const en = hasAny(tokens, LANG_WORDS.en);
+  if (hi && en) return 'both';
+  if (hi) return 'hi';
+  if (en) return 'en';
+  return null;
+}
+
+// Why an answer could not be used, as a REASONS code, or null when it is clear.
+// mode: 'command' (detectIntent result), 'yesno' (parseYesNo), 'choice' (parseChoice).
+export function reasonFor(mode, result, text = '') {
+  const empty = !tokenize(text).length;
+  if (mode === 'command') return result?.reason || null;
+  if (mode === 'yesno') return result === 'unclear' ? (empty ? REASONS.NO_SPEECH : REASONS.UNCLEAR_CONFIRMATION) : null;
+  if (mode === 'choice') return result === -1 ? (empty ? REASONS.NO_SPEECH : REASONS.UNCLEAR_CHOICE) : null;
+  return null;
 }
 
 // Answer to a "haan ya nahi?" question: 'yes', 'no' or 'unclear'.

@@ -118,6 +118,13 @@ h2:focus { outline: none; }
 
 .countdown { text-align: center; font-size: 120px; font-weight: 800; margin: 0; line-height: 1.1; }
 
+/* Session log */
+.log-area { padding: 24px 24px 0; }
+.log-panel { margin-top: var(--gap); padding: 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--card); }
+.log-panel .note { text-align: left; }
+.log-list { font-size: 20px; color: var(--ink); max-height: 50vh; overflow-y: auto; padding-left: 1.6em; margin: 0 0 var(--gap); overflow-wrap: anywhere; }
+.log-list li { margin-bottom: 6px; }
+
 @media (prefers-reduced-motion: reduce) {
   .btn.holding::after { transition: none; width: 100%; }
 }
